@@ -8,6 +8,7 @@
 package frc.robot.commands;
 
 import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.filter.SlewRateLimiter;
 import edu.wpi.first.math.geometry.Pose2d;
@@ -41,6 +42,8 @@ public class DriveCommands {
   private static final double WHEEL_RADIUS_MAX_VELOCITY = 0.25; // Rad/Sec
   private static final double WHEEL_RADIUS_RAMP_RATE = 0.05; // Rad/Sec^2
 
+  private static PIDController omegaMDriveController = new PIDController(0.08, 0.0, 0.0);
+
   private DriveCommands() {}
 
   private static Translation2d getLinearVelocityFromJoysticks(double x, double y) {
@@ -55,6 +58,74 @@ public class DriveCommands {
     return new Pose2d(Translation2d.kZero, linearDirection)
         .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.kZero))
         .getTranslation();
+  }
+
+  /**
+   * Used in MDrive, converts the right joystick values into an angle,
+   * where up is 0 degrees and down is 180 degrees
+   * <p> Last Updated by Abdullah Khaled, 1/12/2025
+   * @return The angle of the joystick in degrees
+   */
+
+   private static double getRightStickAngle(DoubleSupplier x, DoubleSupplier y) {
+    double xx = MathUtil.applyDeadband(x.getAsDouble(), DEADBAND);
+    double yy = MathUtil.applyDeadband(y.getAsDouble(), DEADBAND);
+    return Math.toDegrees(Math.atan2(xx, yy)) - 90;
+  }
+
+  /**
+   * Field centric drive command using joystick for linear control and PID for angular control.
+   * This specific drive based on Matthew's swerve drive from
+   * 2024 CRESCENDO season, where the right joystick controls the heading of robot.
+   * <p> Last Updated by Abdullah Khaled, 1/12/2025
+   */
+
+  public static Command joystickMDrive(
+      Drive drive,
+      DoubleSupplier xSupplier,
+      DoubleSupplier ySupplier,
+      DoubleSupplier jwxSupplier,
+      DoubleSupplier jwySupplier,
+      DoubleSupplier slowDownMultSupplier) {
+
+    omegaMDriveController.enableContinuousInput(-180, 180);
+
+    return Commands.run(
+        () -> {
+          // Get linear velocity
+          Translation2d linearVelocity =
+              getLinearVelocityFromJoysticks(
+                  xSupplier.getAsDouble() * slowDownMultSupplier.getAsDouble(),
+                  ySupplier.getAsDouble() * slowDownMultSupplier.getAsDouble());
+
+          // Calculate angular speed
+          double omega = 0.0;
+
+          boolean isFlipped =
+              DriverStation.getAlliance().isPresent()
+                  && DriverStation.getAlliance().get() == Alliance.Red;
+
+          if (Math.abs(jwxSupplier.getAsDouble() + jwySupplier.getAsDouble()) > 0.1) {
+            omegaMDriveController.setSetpoint(
+                getRightStickAngle(jwxSupplier, jwySupplier) + (isFlipped ? 180 : 0));
+            omega = omegaMDriveController.calculate(
+              MathUtil.inputModulus(drive.getRotation().getDegrees(), -180, 180));
+          }
+          // Convert to field relative speeds & send command
+          ChassisSpeeds speeds =
+              new ChassisSpeeds(
+                  linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
+                  linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
+                  omega);
+                  
+          drive.runVelocity(
+              ChassisSpeeds.fromFieldRelativeSpeeds(
+                  speeds,
+                  isFlipped
+                      ? drive.getRotation().plus(new Rotation2d(Math.PI))
+                      : drive.getRotation()));
+        },
+        drive);
   }
 
   /**
