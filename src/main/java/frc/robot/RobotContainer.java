@@ -6,18 +6,24 @@ package frc.robot;
 
 import static edu.wpi.first.units.Units.*;
 
+import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
+
 import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
 import com.ctre.phoenix6.swerve.SwerveRequest;
 
+import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.InstantCommand;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
 import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
+import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
-
+import frc.robot.commands.DriveCommands;
 import frc.robot.generated.TunerConstants;
+import frc.robot.subsystems.drive.*;
 import frc.robot.subsystems.*;
 
 public class RobotContainer {
@@ -30,16 +36,21 @@ public class RobotContainer {
             .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
     private final SwerveRequest.SwerveDriveBrake brake = new SwerveRequest.SwerveDriveBrake();
     private final SwerveRequest.PointWheelsAt point = new SwerveRequest.PointWheelsAt();
-
+ 
     private final Telemetry logger = new Telemetry(MaxSpeed);
 
     private final CommandPS5Controller joystick = new CommandPS5Controller(0);
 
-    public final CommandSwerveDrivetrain drivetrain = TunerConstants.createDrivetrain();
+    public final Drive drivetrain = new Drive(
+                new GyroIOPigeon2(),
+                new ModuleIOTalonFX(TunerConstants.FrontLeft),
+                new ModuleIOTalonFX(TunerConstants.FrontRight),
+                new ModuleIOTalonFX(TunerConstants.BackLeft),
+                new ModuleIOTalonFX(TunerConstants.BackRight));
     //private final Intake intake = new Intake();
-    private final ShooterPower shooter = new ShooterPower();
+    //private final ShooterPower shooter = new ShooterPower();
     //private final ClimbPower climb = new ClimbPower();
-    private final Transfer transfer = new Transfer();
+    //private final Transfer transfer = new Transfer();
     //private final Funnel funnel = new Funnel();
     public RobotContainer() {
         configureBindings();
@@ -48,21 +59,25 @@ public class RobotContainer {
     private void configureBindings() {
         // Note that X is defined as forward according to WPILib convention,
         // and Y is defined as to the left according to WPILib convention.
-        drivetrain.setDefaultCommand(
-            // Drivetrain will execute this command periodically
-            drivetrain.applyRequest(() ->
-                drive.withVelocityX(-joystick.getLeftY() * MaxSpeed) // Drive forward with negative Y (forward)
-                    .withVelocityY(-joystick.getLeftX() * MaxSpeed) // Drive left with negative X (left)
-                    .withRotationalRate(-joystick.getRightX() * MaxAngularRate) // Drive counterclockwise with negative X (left)
-            )
-        );
+         drivetrain.setDefaultCommand(
+        DriveCommands.joystickMDrive(
+            drivetrain,
+            () -> -joystick.getLeftY(),
+            () -> -joystick.getLeftX(),
+            () -> -joystick.getRightY(),
+            () -> joystick.getRightX(),
+            () -> 1));
+        joystick
+        .options()
+        .onTrue(
+            Commands.runOnce(
+                    () ->
+                        drivetrain.setPose(
+                            new Pose2d(drivetrain.getPose().getTranslation(), Rotation2d.kZero)),
+                    drivetrain)
+                .ignoringDisable(true));
 
-        // Idle while the robot is disabled. This ensures the configured
-        // neutral mode is applied to the drive motors while disabled.
-        final var idle = new SwerveRequest.Idle();
-        RobotModeTriggers.disabled().whileTrue(
-            drivetrain.applyRequest(() -> idle).ignoringDisable(true)
-        );
+
 
         // joystick.square().whileTrue(drivetrain.applyRequest(() -> brake));
         // joystick.triangle().whileTrue(drivetrain.applyRequest(() ->
@@ -76,7 +91,6 @@ public class RobotContainer {
         // joystick.start().and(joystick.x()).whileTrue(drivetrain.sysIdQuasistatic(Direction.kReverse));
 
         // Reset the field-centric heading on left bumper press.
-        joystick.L1().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
         //joystick.R2().onTrue(intake.setIntakeSpeed(1)).onFalse(intake.setIntakeSpeed(0));
         //joystick.L2().onTrue(intake.setIntakeSpeed(-1)).onFalse(intake.setIntakeSpeed(0));
         //joystick.povUp().onTrue(climb.setRightClimbSpeed(1)).onFalse(climb.setRightClimbSpeed(0));
@@ -85,26 +99,13 @@ public class RobotContainer {
         //joystick.povRight().onTrue(climb.setLeftClimbSpeed(-1)).onFalse(climb.setLeftClimbSpeed(0));
         //joystick.cross().onTrue(shooter.setShooterSpeed(12)).onFalse(shooter.setShooterSpeed(0));
         //joystick.square().onTrue(transfer.setTransferSpeed(1)).onTrue(funnel.setFunnelSpeed(1)).onFalse(transfer.setTransferSpeed(0)).onFalse(funnel.setFunnelSpeed(0));
-        joystick.square().onTrue(transfer.setTransferSpeed(1)).onFalse(transfer.setTransferSpeed(0));
-        drivetrain.registerTelemetry(logger::telemeterize);
+        //joystick.square().onTrue(transfer.setTransferSpeed(1)).onFalse(transfer.setTransferSpeed(0));
+
+    
     }
 
     public Command getAutonomousCommand() {
-        // Simple drive forward auton
-        final var idle = new SwerveRequest.Idle();
-        return Commands.sequence(
-            // Reset our field centric heading to match the robot
-            // facing away from our alliance station wall (0 deg).
-            drivetrain.runOnce(() -> drivetrain.seedFieldCentric(Rotation2d.kZero)),
-            // Then slowly drive forward (away from us) for 5 seconds.
-            drivetrain.applyRequest(() ->
-                drive.withVelocityX(0.5)
-                    .withVelocityY(0)
-                    .withRotationalRate(0)
-            )
-            .withTimeout(5.0),
-            // Finally idle for the rest of auton
-            drivetrain.applyRequest(() -> idle)
-        );
+        // Simple drive forward auton}
+        return new InstantCommand();
     }
 }
