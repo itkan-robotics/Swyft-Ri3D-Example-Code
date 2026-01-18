@@ -1,111 +1,202 @@
-// Copyright (c) FIRST and other WPILib contributors.
-// Open Source Software; you can modify and/or share it under the terms of
-// the WPILib BSD license file in the root directory of this project.
+// Copyright (c) 2021-2026 Littleton Robotics
+// http://github.com/Mechanical-Advantage
+//
+// Use of this source code is governed by a BSD
+// license that can be found in the LICENSE file
+// at the root directory of this project.
 
 package frc.robot;
 
-import static edu.wpi.first.units.Units.*;
-
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
 
-import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
-import com.ctre.phoenix6.swerve.SwerveRequest;
+import com.pathplanner.lib.auto.AutoBuilder;
 
+// import com.pathplanner.lib.auto.AutoBuilder;
 import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
+import edu.wpi.first.wpilibj.GenericHID;
+import edu.wpi.first.wpilibj.XboxController;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.InstantCommand;
+import edu.wpi.first.wpilibj2.command.RunCommand;
 import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
-import edu.wpi.first.wpilibj2.command.button.CommandXboxController;
-import edu.wpi.first.wpilibj2.command.button.RobotModeTriggers;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
-import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine.Direction;
 import frc.robot.commands.DriveCommands;
 import frc.robot.generated.TunerConstants;
-import frc.robot.subsystems.drive.*;
-import frc.robot.subsystems.*;
+import frc.robot.subsystems.climb.Climb;
+import frc.robot.subsystems.drive.Drive;
+import frc.robot.subsystems.drive.GyroIO;
+import frc.robot.subsystems.drive.GyroIOPigeon2;
+import frc.robot.subsystems.drive.ModuleIO;
+import frc.robot.subsystems.drive.ModuleIOSim;
+import frc.robot.subsystems.drive.ModuleIOTalonFX;
+import frc.robot.subsystems.intake.Intake;
+import frc.robot.subsystems.shooter.Shooter;
+import frc.robot.subsystems.transfer.Transfer;
+import frc.robot.subsystems.vision.Vision;
+import frc.robot.subsystems.vision.VisionIOLimelight;
 
+/**
+ * This class is where the bulk of the robot should be declared. Since Command-based is a
+ * "declarative" paradigm, very little robot logic should actually be handled in the {@link Robot}
+ * periodic methods (other than the scheduler calls). Instead, the structure of the robot (including
+ * subsystems, commands, and button mappings) should be declared here.
+ */
 public class RobotContainer {
-    private double MaxSpeed = 1.0 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
-    private double MaxAngularRate = RotationsPerSecond.of(0.75).in(RadiansPerSecond); // 3/4 of a rotation per second max angular velocity
+  // Subsystems
+  private final Drive drive;
+  private final Shooter shooter;
+  private final Intake intake;
+  private final Climb climb;
+  private final Vision vision;
+  private final Transfer transfer;
 
-    /* Setting up bindings for necessary control of the swerve drive platform */
-    private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
-            .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
-            .withDriveRequestType(DriveRequestType.OpenLoopVoltage); // Use open-loop control for drive motors
-    private final SwerveRequest.SwerveDriveBrake brake = new SwerveRequest.SwerveDriveBrake();
-    private final SwerveRequest.PointWheelsAt point = new SwerveRequest.PointWheelsAt();
- 
-    private final Telemetry logger = new Telemetry(MaxSpeed);
 
-    private final CommandPS5Controller joystick = new CommandPS5Controller(0);
+  // Controller
+  private final CommandPS5Controller controller = new CommandPS5Controller(0);
 
-    public final Drive drivetrain = new Drive(
+  // Dashboard inputs
+  private final LoggedDashboardChooser<Command> autoChooser;
+
+  /** The container for the robot. Contains subsystems, OI devices, and commands. */
+  public RobotContainer() {
+    switch (Constants.currentMode) {
+      case REAL:
+        // Real robot, instantiate hardware IO implementations
+        // ModuleIOTalonFX is intended for modules with TalonFX drive, TalonFX turn, and
+        // a CANcoder
+        drive =
+            new Drive(
                 new GyroIOPigeon2(),
                 new ModuleIOTalonFX(TunerConstants.FrontLeft),
                 new ModuleIOTalonFX(TunerConstants.FrontRight),
                 new ModuleIOTalonFX(TunerConstants.BackLeft),
                 new ModuleIOTalonFX(TunerConstants.BackRight));
-    //private final Intake intake = new Intake();
-    //private final ShooterPower shooter = new ShooterPower();
-    //private final ClimbPower climb = new ClimbPower();
-    //private final Transfer transfer = new Transfer();
-    //private final Funnel funnel = new Funnel();
-    public RobotContainer() {
-        configureBindings();
-    }
 
-    private void configureBindings() {
-        // Note that X is defined as forward according to WPILib convention,
-        // and Y is defined as to the left according to WPILib convention.
-         drivetrain.setDefaultCommand(
+        // The ModuleIOTalonFXS implementation provides an example implementation for
+        // TalonFXS controller connected to a CANdi with a PWM encoder. The
+        // implementations
+        // of ModuleIOTalonFX, ModuleIOTalonFXS, and ModuleIOSpark (from the Spark
+        // swerve
+        // template) can be freely intermixed to support alternative hardware
+        // arrangements.
+        // Please see the AdvantageKit template documentation for more information:
+        // https://docs.advantagekit.org/getting-started/template-projects/talonfx-swerve-template#custom-module-implementations
+        //
+        // drive =
+        // new Drive(
+        // new GyroIOPigeon2(),
+        // new ModuleIOTalonFXS(TunerConstants.FrontLeft),
+        // new ModuleIOTalonFXS(TunerConstants.FrontRight),
+        // new ModuleIOTalonFXS(TunerConstants.BackLeft),
+        // new ModuleIOTalonFXS(TunerConstants.BackRight));
+        break;
+
+      case SIM:
+        // Sim robot, instantiate physics sim IO implementations
+        drive =
+            new Drive(
+                new GyroIO() {},
+                new ModuleIOSim(TunerConstants.FrontLeft),
+                new ModuleIOSim(TunerConstants.FrontRight),
+                new ModuleIOSim(TunerConstants.BackLeft),
+                new ModuleIOSim(TunerConstants.BackRight));
+        break;
+
+      default:
+        // Replayed robot, disable IO implementations
+        drive =
+            new Drive(
+                new GyroIO() {},
+                new ModuleIO() {},
+                new ModuleIO() {},
+                new ModuleIO() {},
+                new ModuleIO() {});
+
+        break;
+    } 
+
+    intake = new Intake();
+    climb = new Climb();
+    shooter = new Shooter();
+    transfer = new Transfer();
+
+    vision =
+            new Vision(
+                drive::addVisionMeasurement,
+                new VisionIOLimelight(Constants.VisionConstants.camera0Name, drive::getRotation),
+                new VisionIOLimelight(Constants.VisionConstants.camera1Name, drive::getRotation));
+
+    // // Set up auto routines
+    autoChooser = new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser());
+
+    // // Set up SysId routines
+    autoChooser.addOption(
+        "Drive Wheel Radius Characterization", DriveCommands.wheelRadiusCharacterization(drive));
+    autoChooser.addOption(
+        "Drive Simple FF Characterization", DriveCommands.feedforwardCharacterization(drive));
+    autoChooser.addOption(
+        "Drive SysId (Quasistatic Forward)",
+        drive.sysIdQuasistatic(SysIdRoutine.Direction.kForward));
+    autoChooser.addOption(
+        "Drive SysId (Quasistatic Reverse)",
+        drive.sysIdQuasistatic(SysIdRoutine.Direction.kReverse));
+    autoChooser.addOption(
+        "Drive SysId (Dynamic Forward)", drive.sysIdDynamic(SysIdRoutine.Direction.kForward));
+    autoChooser.addOption(
+        "Drive SysId (Dynamic Reverse)", drive.sysIdDynamic(SysIdRoutine.Direction.kReverse));
+
+    // Configure the button bindings
+    configureButtonBindings();
+  }
+
+  /**
+   * Use this method to define your button->command mappings. Buttons can be created by
+   * instantiating a {@link GenericHID} or one of its subclasses ({@link
+   * edu.wpi.first.wpilibj.Joystick} or {@link XboxController}), and then passing it to a {@link
+   * edu.wpi.first.wpilibj2.command.button.JoystickButton}.
+   */
+  private void configureButtonBindings() {
+    // Default command, normal field-relative drive
+    drive.setDefaultCommand(
         DriveCommands.joystickMDrive(
-            drivetrain,
-            () -> -joystick.getLeftY(),
-            () -> -joystick.getLeftX(),
-            () -> -joystick.getRightY(),
-            () -> joystick.getRightX(),
-            () -> 1));
-        joystick
+            drive,
+            () -> -controller.getLeftY(),
+            () -> -controller.getLeftX(),
+            () -> -controller.getRightY(),
+            () -> -controller.getRightY(),
+            ()->1));
+
+    intake.setDefaultCommand(new RunCommand(()->intake.setIntakeDutyCycle(0), intake));
+    transfer.setDefaultCommand(new RunCommand(()->transfer.setTransferDutyCycle(0), transfer));
+
+    // Reset gyro to 0° when B button is pressed
+    controller
         .options()
         .onTrue(
             Commands.runOnce(
                     () ->
-                        drivetrain.setPose(
-                            new Pose2d(drivetrain.getPose().getTranslation(), Rotation2d.kZero)),
-                    drivetrain)
+                        drive.setPose(
+                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
+                    drive)
                 .ignoringDisable(true));
 
-
-
-        // joystick.square().whileTrue(drivetrain.applyRequest(() -> brake));
-        // joystick.triangle().whileTrue(drivetrain.applyRequest(() ->
-        //     point.withModuleDirection(new Rotation2d(-joystick.getLeftY(), -joystick.getLeftX()))
-        // ));
-        // Run SysId routines when holding back/start and X/Y.
-        // Note that each routine should be run exactly once in a single log.
-        // joystick.back().and(joystick.y()).whileTrue(drivetrain.sysIdDynamic(Direction.kForward));
-        // joystick.back().and(joystick.x()).whileTrue(drivetrain.sysIdDynamic(Direction.kReverse));
-        // joystick.start().and(joystick.y()).whileTrue(drivetrain.sysIdQuasistatic(Direction.kForward));
-        // joystick.start().and(joystick.x()).whileTrue(drivetrain.sysIdQuasistatic(Direction.kReverse));
-
-        // Reset the field-centric heading on left bumper press.
-        //joystick.R2().onTrue(intake.setIntakeSpeed(1)).onFalse(intake.setIntakeSpeed(0));
-        //joystick.L2().onTrue(intake.setIntakeSpeed(-1)).onFalse(intake.setIntakeSpeed(0));
-        //joystick.povUp().onTrue(climb.setRightClimbSpeed(1)).onFalse(climb.setRightClimbSpeed(0));
-        //joystick.povDown().onTrue(climb.setRightClimbSpeed(-1)).onFalse(climb.setRightClimbSpeed(0));
-        //joystick.povLeft().onTrue(climb.setLeftClimbSpeed(1)).onFalse(climb.setLeftClimbSpeed(0));
-        //joystick.povRight().onTrue(climb.setLeftClimbSpeed(-1)).onFalse(climb.setLeftClimbSpeed(0));
-        //joystick.cross().onTrue(shooter.setShooterSpeed(12)).onFalse(shooter.setShooterSpeed(0));
-        //joystick.square().onTrue(transfer.setTransferSpeed(1)).onTrue(funnel.setFunnelSpeed(1)).onFalse(transfer.setTransferSpeed(0)).onFalse(funnel.setFunnelSpeed(0));
-        //joystick.square().onTrue(transfer.setTransferSpeed(1)).onFalse(transfer.setTransferSpeed(0));
-
+    controller.povUp().onTrue(new InstantCommand(()->shooter.setVelocity(2000)));
+    controller.povDown().onTrue(new InstantCommand(()->shooter.setVelocity(1000)));
+    controller.touchpad().onTrue(new InstantCommand(()->shooter.setVelocity(0)));
+    controller.R2().whileTrue(new RunCommand(()->intake.setIntakeDutyCycle(1.0), intake));
     
-    }
+    // controller.triangle().onTrue(new ClimbSequence(climb));
 
-    public Command getAutonomousCommand() {
-        // Simple drive forward auton}
-        return new InstantCommand();
-    }
+}
+
+  /**
+   * Use this to pass the autonomous command to the main {@link Robot} class.
+   *
+   * @return the command to run in autonomous
+   */
+  public Command getAutonomousCommand() {
+    return autoChooser.get();
+  }
 }

@@ -20,7 +20,7 @@ import static frc.robot.Constants.TransferConstants.*;
 
 public class Transfer extends SubsystemBase {
 
-  SparkFlex transfer = new SparkFlex(TRANSFER_MOTOR_PORT, MotorType.kBrushless);
+  SparkFlex transfer = new SparkFlex(FRONT_TRANSFER_MOTOR_PORT, MotorType.kBrushless);
   SparkFlexConfig transferConfig = new SparkFlexConfig();
   /** Creates a new Transfer. */
   public Transfer() {

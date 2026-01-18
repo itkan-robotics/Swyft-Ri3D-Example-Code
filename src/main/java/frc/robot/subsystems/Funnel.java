@@ -18,14 +18,14 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import static frc.robot.Constants.FunnelConstants.*;
 
 public class Funnel extends SubsystemBase {
-  SparkFlex leftFunnel = new SparkFlex(LEFT_FUNNEL_PORT, MotorType.kBrushless);
-  SparkFlex rightFunnel = new SparkFlex(RIGHT_FUNNEL_PORT, MotorType.kBrushless);
+  SparkFlex leftFunnel = new SparkFlex(LEFT_FUNNEL_MOTOR_PORT, MotorType.kBrushless);
+  SparkFlex rightFunnel = new SparkFlex(RIGHT_FUNNEL_MOTOR_PORT, MotorType.kBrushless);
   SparkFlexConfig funnelConfig = new SparkFlexConfig();
   /** Creates a new Transfer. */
   public Funnel() {
     funnelConfig.idleMode(IdleMode.kCoast);
     funnelConfig.inverted(false);
-    funnelConfig.smartCurrentLimit(LEFT_FUNNEL_CURRENT_LIMIT);
+    funnelConfig.smartCurrentLimit(20);
     rightFunnel.configure(funnelConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
     funnelConfig.follow(rightFunnel, true);
     leftFunnel.configure(funnelConfig, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);

@@ -18,7 +18,7 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import static frc.robot.Constants.IntakeConstants.*;
 
 public class Intake extends SubsystemBase {
-  SparkFlex intake = new SparkFlex(INTAKE_MOTOR_PORT, MotorType.kBrushless);
+  SparkFlex intake = new SparkFlex(INTAKE_LEFT_MOTOR_PORT, MotorType.kBrushless);
   SparkFlexConfig config = new SparkFlexConfig();
   SparkClosedLoopController controller = intake.getClosedLoopController();
 
@@ -26,7 +26,7 @@ public class Intake extends SubsystemBase {
   public Intake() {
     config.idleMode(IdleMode.kCoast);
     config.inverted(false);
-    config.smartCurrentLimit(INTAKE_CURRENT_LIMIT);
+    config.smartCurrentLimit(20);
     intake.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
   }
 
