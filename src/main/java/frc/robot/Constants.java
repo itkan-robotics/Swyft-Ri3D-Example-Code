@@ -9,6 +9,8 @@ package frc.robot;
 
 import edu.wpi.first.apriltag.AprilTagFieldLayout;
 import edu.wpi.first.apriltag.AprilTagFields;
+import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
 import edu.wpi.first.wpilibj.RobotBase;
@@ -39,17 +41,18 @@ public final class Constants {
   public static class ShooterConstants {
     public static final int LEFT_SHOOTER_PORT = 3;
     public static final int RIGHT_SHOOTER_PORT = 4;
-    public static final double SHOOTER_KS = 0.005;
-    public static final double SHOOTER_KV = -1;
-    public static final double SHOOTER_KA = -1;
-    public static final double SHOOTER_KG = -1;
     public static final double SHOOTER_KP = 0.0001;
     public static final double SHOOTER_KI = 0;
     public static final double SHOOTER_KD = 0.0;
-    public static final double SHOOTER_FF = 0.0005;
+    public static final double SHOOTER_FF = 0.000012;
+
+    public static final double[] distance = new double[]{};
+    public static final double[] velocity = new double[]{};
   }
   public static class FieldConstants {
-        public static double GOAL_HEIGHT = 0;
+        public static final double GOAL_HEIGHT = 0;
+        public static final Pose2d BLUE_GOAL_POSE = new Pose2d(4.620, 4.030, Rotation2d.kZero);
+        public static final Pose2d RED_GOAL_POSE = new Pose2d(11.920, 4.030, Rotation2d.kZero);
     }
 
   public class VisionConstants {

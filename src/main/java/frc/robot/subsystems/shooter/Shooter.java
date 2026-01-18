@@ -7,9 +7,11 @@ package frc.robot.subsystems.shooter;
 import com.revrobotics.PersistMode;
 import com.revrobotics.ResetMode;
 import com.revrobotics.spark.SparkBase.ControlType;
+import com.revrobotics.spark.ClosedLoopSlot;
 import com.revrobotics.spark.SparkClosedLoopController;
 import com.revrobotics.spark.SparkFlex;
 import com.revrobotics.spark.SparkLowLevel.MotorType;
+import com.revrobotics.spark.config.ClosedLoopConfig;
 import com.revrobotics.spark.config.SparkFlexConfig;
 import com.revrobotics.spark.config.SparkBaseConfig.IdleMode;
 
@@ -25,12 +27,12 @@ public class Shooter extends SubsystemBase {
   SparkFlex rightMotor = new SparkFlex(RIGHT_SHOOTER_PORT, MotorType.kBrushless);
   private SparkClosedLoopController rightController = rightMotor.getClosedLoopController();
   SparkFlexConfig config = new SparkFlexConfig();
-  double[] distance = new double[]{};
-  double[] velocity = new double[]{};
+  
   /** Creates a new Shooter. */
   public Shooter() {
     config.idleMode(IdleMode.kCoast);
     config.inverted(true);
+
     config.closedLoop.p(SHOOTER_KP).i(SHOOTER_KI).d(SHOOTER_KD);
   
     rightMotor.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
@@ -55,7 +57,7 @@ public class Shooter extends SubsystemBase {
 
   @AutoLogOutput(key = "shooterTarget")
   public double setVelocity(double target) {
-        rightController.setSetpoint(target, ControlType.kVelocity);
+        rightController.setSetpoint(target, ControlType.kVelocity, ClosedLoopSlot.kSlot0, SHOOTER_FF);
         return target;
     }
 
@@ -71,6 +73,8 @@ public class Shooter extends SubsystemBase {
       setVelocity(velo);
     });
   }
+
+
   public double veloInterpolate(double d){
     if(d < distance[0]) return velocity[0];
     else if (d > distance[distance.length - 1]) return velocity[velocity.length - 1];
