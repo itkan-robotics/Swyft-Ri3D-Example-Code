@@ -184,7 +184,9 @@ public class RobotContainer {
     controller.touchpad().onTrue(new InstantCommand(()->shooter.setVelocity(0)));
     controller.R2().whileTrue(new RunCommand(()->intake.setIntakeDutyCycle(1.0), intake));
     controller.L2().whileTrue(new RunCommand(()->transfer.setTransferDutyCycle(1.0), transfer));
-    
+
+    controller.L1().whileTrue(new RunCommand(()->shooter.setVoltage(1.0), transfer));
+
     // controller.triangle().onTrue(new ClimbSequence(climb));
 
 }

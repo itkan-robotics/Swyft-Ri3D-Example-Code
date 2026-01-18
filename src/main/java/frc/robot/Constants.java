@@ -39,14 +39,14 @@ public final class Constants {
   public static class ShooterConstants {
     public static final int LEFT_SHOOTER_PORT = 3;
     public static final int RIGHT_SHOOTER_PORT = 4;
-    public static final double SHOOTER_KS = -1;
+    public static final double SHOOTER_KS = 0.005;
     public static final double SHOOTER_KV = -1;
     public static final double SHOOTER_KA = -1;
     public static final double SHOOTER_KG = -1;
-    public static final double SHOOTER_KP = 0;
+    public static final double SHOOTER_KP = 0.0001;
     public static final double SHOOTER_KI = 0;
-    public static final double SHOOTER_KD = 0;
-    public static final double SHOOTER_FF = -1;
+    public static final double SHOOTER_KD = 0.0;
+    public static final double SHOOTER_FF = 0.0005;
   }
   public static class FieldConstants {
         public static double GOAL_HEIGHT = 0;

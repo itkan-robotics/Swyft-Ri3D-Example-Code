@@ -18,6 +18,8 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 
 import static frc.robot.Constants.ShooterConstants.*;
 
+import org.littletonrobotics.junction.AutoLogOutput;
+
 public class Shooter extends SubsystemBase {
   SparkFlex leftShooter = new SparkFlex(LEFT_SHOOTER_PORT, MotorType.kBrushless);
   SparkFlex rightMotor = new SparkFlex(RIGHT_SHOOTER_PORT, MotorType.kBrushless);
@@ -28,7 +30,9 @@ public class Shooter extends SubsystemBase {
   /** Creates a new Shooter. */
   public Shooter() {
     config.idleMode(IdleMode.kCoast);
+    config.inverted(true);
     config.closedLoop.p(SHOOTER_KP).i(SHOOTER_KI).d(SHOOTER_KD);
+  
     rightMotor.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
     config.follow(rightMotor, true);
     leftShooter.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
@@ -39,18 +43,29 @@ public class Shooter extends SubsystemBase {
     // This method will be called once per scheduler run
   }
 
+  @AutoLogOutput(key = "leftShooterVelocity")
   public double getLeftShooterVelocity() {
     return leftShooter.getEncoder().getVelocity();
   }
   
+  @AutoLogOutput(key = "rightShooterVelocity")
   public double getRightShooterVelocity() {
     return rightMotor.getEncoder().getVelocity();
   }
 
+  @AutoLogOutput(key = "shooterTarget")
   public double setVelocity(double target) {
         rightController.setSetpoint(target, ControlType.kVelocity);
         return target;
     }
+
+
+  @AutoLogOutput(key = "shooterVoltage")
+  public double setVoltage(double voltage) {
+        rightMotor.setVoltage(voltage);
+        return voltage;
+    }
+
   public Command shooterVelocity(double velo){
     return run(() -> {
       setVelocity(velo);
