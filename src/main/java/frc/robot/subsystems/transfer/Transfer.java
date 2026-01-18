@@ -19,7 +19,7 @@ import static frc.robot.Constants.TransferConstants.*;
 import org.littletonrobotics.junction.AutoLogOutput;
 
 public class Transfer extends SubsystemBase {
-  SparkFlex transferMotor = new SparkFlex(FRONT_TRANSFER_MOTOR_PORT, MotorType.kBrushless);
+  SparkFlex transferMotor = new SparkFlex(TRANSFER_MOTOR_PORT, MotorType.kBrushless);
   SparkFlexConfig config = new SparkFlexConfig();
   /** Creates a new Intake. */
   public Transfer() {

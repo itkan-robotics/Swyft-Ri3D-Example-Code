@@ -43,9 +43,9 @@ public final class Constants {
     public static final double SHOOTER_KV = -1;
     public static final double SHOOTER_KA = -1;
     public static final double SHOOTER_KG = -1;
-    public static final double SHOOTER_KP = -1;
-    public static final double SHOOTER_KI = -1;
-    public static final double SHOOTER_KD = -1;
+    public static final double SHOOTER_KP = 0;
+    public static final double SHOOTER_KI = 0;
+    public static final double SHOOTER_KD = 0;
     public static final double SHOOTER_FF = -1;
   }
   public static class FieldConstants {
@@ -90,7 +90,6 @@ public final class Constants {
 
   public static class IntakeConstants {
     public static final int INTAKE_LEFT_MOTOR_PORT = 5;
-    public static final int INTAKE_RIGHT_MOTOR_PORT = -1;
     public static final int INTAKE_PIVOT_MOTOR_PORT = -1;
     public static final double INTAKE_PIVOT_KS = -1;
     public static final double INTAKE_PIVOT_KV = -1;
@@ -146,7 +145,7 @@ public final class Constants {
   }
 
   public static class TransferConstants {
-    public static final int FRONT_TRANSFER_MOTOR_PORT = 5;
+    public static final int TRANSFER_MOTOR_PORT = 6;
     public static final int BACK_TRANSFER_MOTOR_PORT = -1;
   }
 }

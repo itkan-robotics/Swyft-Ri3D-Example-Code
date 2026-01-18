@@ -24,7 +24,6 @@ import edu.wpi.first.wpilibj2.command.button.CommandPS5Controller;
 import edu.wpi.first.wpilibj2.command.sysid.SysIdRoutine;
 import frc.robot.commands.DriveCommands;
 import frc.robot.generated.TunerConstants;
-import frc.robot.subsystems.climb.Climb;
 import frc.robot.subsystems.drive.Drive;
 import frc.robot.subsystems.drive.GyroIO;
 import frc.robot.subsystems.drive.GyroIOPigeon2;
@@ -48,7 +47,6 @@ public class RobotContainer {
   private final Drive drive;
   private final Shooter shooter;
   private final Intake intake;
-  private final Climb climb;
   private final Vision vision;
   private final Transfer transfer;
 
@@ -118,7 +116,6 @@ public class RobotContainer {
     } 
 
     intake = new Intake();
-    climb = new Climb();
     shooter = new Shooter();
     transfer = new Transfer();
 
@@ -186,6 +183,7 @@ public class RobotContainer {
     controller.povDown().onTrue(new InstantCommand(()->shooter.setVelocity(1000)));
     controller.touchpad().onTrue(new InstantCommand(()->shooter.setVelocity(0)));
     controller.R2().whileTrue(new RunCommand(()->intake.setIntakeDutyCycle(1.0), intake));
+    controller.L2().whileTrue(new RunCommand(()->transfer.setTransferDutyCycle(1.0), transfer));
     
     // controller.triangle().onTrue(new ClimbSequence(climb));
 

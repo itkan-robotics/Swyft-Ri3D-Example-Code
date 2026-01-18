@@ -19,7 +19,7 @@ import static frc.robot.Constants.IntakeConstants.*;
 import org.littletonrobotics.junction.AutoLogOutput;
 
 public class Intake extends SubsystemBase {
-  SparkFlex intakeMotor = new SparkFlex(INTAKE_RIGHT_MOTOR_PORT, MotorType.kBrushless);
+  SparkFlex intakeMotor = new SparkFlex(INTAKE_LEFT_MOTOR_PORT, MotorType.kBrushless);
   SparkFlexConfig intakeConfig = new SparkFlexConfig();
 
   /** Creates a new Intake. */
