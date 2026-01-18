@@ -161,9 +161,8 @@ public class RobotContainer {
             drive,
             () -> -controller.getLeftY(),
             () -> -controller.getLeftX(),
-            () -> -controller.getRightY(),
-            () -> -controller.getRightY(),
-            ()->1));
+            () -> controller.getRightX(),
+            () -> controller.getRightY()));
 
     intake.setDefaultCommand(new RunCommand(()->intake.setIntakeDutyCycle(0), intake));
     transfer.setDefaultCommand(new RunCommand(()->transfer.setTransferDutyCycle(0), transfer));
@@ -187,8 +186,9 @@ public class RobotContainer {
 
     controller.L1().whileTrue(new RunCommand(()->shooter.setVoltage(1.0), transfer));
 
-    // controller.triangle().onTrue(new ClimbSequence(climb));
+    controller.L3().toggleOnTrue(DriveCommands.driveWhileAiming(drive, ()-> 0, ()->0, vision));
 
+    // controller.triangle().onTrue(new ClimbSequence(climb));
 }
 
   /**

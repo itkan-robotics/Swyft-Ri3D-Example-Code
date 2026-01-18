@@ -33,7 +33,7 @@ public class Shooter extends SubsystemBase {
     config.idleMode(IdleMode.kCoast);
     config.inverted(true);
 
-    config.closedLoop.p(SHOOTER_KP).i(SHOOTER_KI).d(SHOOTER_KD);
+    config.closedLoop.p(SHOOTER_KP).i(SHOOTER_KI).d(SHOOTER_KD).feedForward.kV(0.00015);
   
     rightMotor.configure(config, ResetMode.kResetSafeParameters, PersistMode.kPersistParameters);
     config.follow(rightMotor, true);
@@ -57,7 +57,7 @@ public class Shooter extends SubsystemBase {
 
   @AutoLogOutput(key = "shooterTarget")
   public double setVelocity(double target) {
-        rightController.setSetpoint(target, ControlType.kVelocity, ClosedLoopSlot.kSlot0, SHOOTER_FF);
+        rightController.setSetpoint(target, ControlType.kVelocity, ClosedLoopSlot.kSlot0, 0);
         return target;
     }
 

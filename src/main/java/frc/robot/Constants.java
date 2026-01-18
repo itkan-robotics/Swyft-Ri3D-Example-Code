@@ -13,7 +13,9 @@ import edu.wpi.first.math.geometry.Pose2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Rotation3d;
 import edu.wpi.first.math.geometry.Transform3d;
+import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj.RobotBase;
+import edu.wpi.first.wpilibj.DriverStation.Alliance;
 
 /**
  * This class defines the runtime mode used by AdvantageKit. The mode is always
@@ -43,8 +45,8 @@ public final class Constants {
     public static final int RIGHT_SHOOTER_PORT = 4;
     public static final double SHOOTER_KP = 0.0001;
     public static final double SHOOTER_KI = 0;
-    public static final double SHOOTER_KD = 0.0;
-    public static final double SHOOTER_FF = 0.000012;
+    public static final double SHOOTER_KD = 0.005;
+    public static final double SHOOTER_FF = 0.005;
 
     public static final double[] distance = new double[]{};
     public static final double[] velocity = new double[]{};
@@ -53,6 +55,13 @@ public final class Constants {
         public static final double GOAL_HEIGHT = 0;
         public static final Pose2d BLUE_GOAL_POSE = new Pose2d(4.620, 4.030, Rotation2d.kZero);
         public static final Pose2d RED_GOAL_POSE = new Pose2d(11.920, 4.030, Rotation2d.kZero);
+
+        /**If blue alliance, get blue goal pose; else, get red goal pose*/
+        public static Pose2d getAllianceGoalPose() {
+            return DriverStation.getAlliance().get().equals(Alliance.Blue) 
+            ? BLUE_GOAL_POSE 
+            : RED_GOAL_POSE;
+        }
     }
 
   public class VisionConstants {
@@ -60,8 +69,8 @@ public final class Constants {
     public static AprilTagFieldLayout aprilTagLayout = AprilTagFieldLayout.loadField(AprilTagFields.kDefaultField);
 
     // Camera names, must match names configured on coprocessor
-    public static String camera0Name = "camera_0";
-    public static String camera1Name = "camera_1";
+    public static String camera0Name = "limelight-blue";
+    public static String camera1Name = "limelight";
 
     // Robot to camera transforms
     // (Not used by Limelight, configure in web UI instead)

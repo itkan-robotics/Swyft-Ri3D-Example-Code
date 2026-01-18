@@ -23,7 +23,10 @@ import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
+import frc.robot.Constants;
 import frc.robot.subsystems.drive.Drive;
+import frc.robot.subsystems.vision.Vision;
+
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.LinkedList;
@@ -31,10 +34,12 @@ import java.util.List;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 
+import org.littletonrobotics.junction.Logger;
+
 public class DriveCommands {
   private static final double DEADBAND = 0.1;
-  private static final double ANGLE_KP = 5.0;
-  private static final double ANGLE_KD = 0.4;
+  private static final double ANGLE_KP = 0.12;
+  private static final double ANGLE_KD = 0.0;
   private static final double ANGLE_MAX_VELOCITY = 8.0;
   private static final double ANGLE_MAX_ACCELERATION = 20.0;
   private static final double FF_START_DELAY = 2.0; // Secs
@@ -42,7 +47,8 @@ public class DriveCommands {
   private static final double WHEEL_RADIUS_MAX_VELOCITY = 0.25; // Rad/Sec
   private static final double WHEEL_RADIUS_RAMP_RATE = 0.05; // Rad/Sec^2
 
-  private static PIDController omegaMDriveController = new PIDController(0.08, 0.0, 0.0);
+  private static PIDController angleController;
+  private static PIDController fieldPIDController;
 
   private DriveCommands() {}
 
@@ -55,89 +61,34 @@ public class DriveCommands {
     linearMagnitude = linearMagnitude * linearMagnitude;
 
     // Return new linear velocity
-    return new Pose2d(Translation2d.kZero, linearDirection)
-        .transformBy(new Transform2d(linearMagnitude, 0.0, Rotation2d.kZero))
+    return new Pose2d(new Translation2d(), linearDirection)
+        .transformBy(new Transform2d(linearMagnitude, 0.0, new Rotation2d()))
         .getTranslation();
   }
 
-  /**
-   * Used in MDrive, converts the right joystick values into an angle, where up is 0 degrees and
-   * down is 180 degrees
-   *
-   * <p>Last Updated by Abdullah Khaled, 1/12/2025
-   *
-   * @return The angle of the joystick in degrees
-   */
   private static double getRightStickAngle(DoubleSupplier x, DoubleSupplier y) {
     double xx = MathUtil.applyDeadband(x.getAsDouble(), DEADBAND);
     double yy = MathUtil.applyDeadband(y.getAsDouble(), DEADBAND);
-    return Math.toDegrees(Math.atan2(xx, yy)) - 90;
+    return (Math.toDegrees(Math.atan2(xx, yy)));
+  }
+
+  private static double getDriveHeading(Drive drive) {
+    return MathUtil.inputModulus(drive.getRotation().getDegrees(), -180, 180);
   }
 
   /**
-   * Field centric drive command using joystick for linear control and PID for angular control. This
-   * specific drive based on Matthew's swerve drive from 2024 CRESCENDO season, where the right
-   * joystick controls the heading of robot.
-   *
-   * <p>Last Updated by Abdullah Khaled, 1/12/2025
+   * Field relative drive command using two joysticks (controlling linear and angular velocities).
    */
   public static Command joystickMDrive(
       Drive drive,
       DoubleSupplier xSupplier,
       DoubleSupplier ySupplier,
       DoubleSupplier jwxSupplier,
-      DoubleSupplier jwySupplier,
-      DoubleSupplier slowDownMultSupplier) {
+      DoubleSupplier jwySupplier) {
 
-    omegaMDriveController.enableContinuousInput(-180, 180);
+    fieldPIDController = new PIDController(ANGLE_KP, 0.0, ANGLE_KD);
+    fieldPIDController.enableContinuousInput(-180, 180);
 
-    return Commands.run(
-        () -> {
-          // Get linear velocity
-          Translation2d linearVelocity =
-              getLinearVelocityFromJoysticks(
-                  xSupplier.getAsDouble() * slowDownMultSupplier.getAsDouble(),
-                  ySupplier.getAsDouble() * slowDownMultSupplier.getAsDouble());
-
-          // Calculate angular speed
-          double omega = 0.0;
-
-          boolean isFlipped =
-              DriverStation.getAlliance().isPresent()
-                  && DriverStation.getAlliance().get() == Alliance.Red;
-
-          if (Math.abs(jwxSupplier.getAsDouble() + jwySupplier.getAsDouble()) > 0.1) {
-            omegaMDriveController.setSetpoint(
-                getRightStickAngle(jwxSupplier, jwySupplier) + (isFlipped ? 180 : 0));
-            omega =
-                omegaMDriveController.calculate(
-                    MathUtil.inputModulus(drive.getRotation().getDegrees(), -180, 180));
-          }
-          // Convert to field relative speeds & send command
-          ChassisSpeeds speeds =
-              new ChassisSpeeds(
-                  linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
-                  linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
-                  omega);
-
-          drive.runVelocity(
-              ChassisSpeeds.fromFieldRelativeSpeeds(
-                  speeds,
-                  isFlipped
-                      ? drive.getRotation().plus(new Rotation2d(Math.PI))
-                      : drive.getRotation()));
-        },
-        drive);
-  }
-
-  /**
-   * Field relative drive command using two joysticks (controlling linear and angular velocities).
-   */
-  public static Command joystickDrive(
-      Drive drive,
-      DoubleSupplier xSupplier,
-      DoubleSupplier ySupplier,
-      DoubleSupplier omegaSupplier) {
     return Commands.run(
         () -> {
           // Get linear velocity
@@ -145,20 +96,26 @@ public class DriveCommands {
               getLinearVelocityFromJoysticks(xSupplier.getAsDouble(), ySupplier.getAsDouble());
 
           // Apply rotation deadband
-          double omega = MathUtil.applyDeadband(omegaSupplier.getAsDouble(), DEADBAND);
+          boolean isFlipped =
+              DriverStation.getAlliance().isPresent()
+                  && DriverStation.getAlliance().get() == Alliance.Red;
 
-          // Square rotation value for more precise control
-          omega = Math.copySign(omega * omega, omega);
+          double omega = 0.0;
+
+          if (Math.abs(jwxSupplier.getAsDouble() + jwySupplier.getAsDouble()) > 0.1) {
+            omega =
+                fieldPIDController.calculate(
+                    getDriveHeading(drive),
+                    getRightStickAngle(jwxSupplier, jwySupplier) + (isFlipped ? 180 : 0));
+          }
 
           // Convert to field relative speeds & send command
           ChassisSpeeds speeds =
               new ChassisSpeeds(
                   linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
                   linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
-                  omega * drive.getMaxAngularSpeedRadPerSec());
-          boolean isFlipped =
-              DriverStation.getAlliance().isPresent()
-                  && DriverStation.getAlliance().get() == Alliance.Red;
+                  omega);
+
           drive.runVelocity(
               ChassisSpeeds.fromFieldRelativeSpeeds(
                   speeds,
@@ -221,6 +178,45 @@ public class DriveCommands {
 
         // Reset PID controller when command starts
         .beforeStarting(() -> angleController.reset(drive.getRotation().getRadians()));
+  }
+
+  /**
+   * Field relative drive command using two joysticks (controlling linear and angular velocities).
+   */
+  public static Command joystickDriveMA(
+      Drive drive,
+      DoubleSupplier xSupplier,
+      DoubleSupplier ySupplier,
+      DoubleSupplier omegaSupplier) {
+    return Commands.run(
+        () -> {
+          // Get linear velocity
+          Translation2d linearVelocity =
+              getLinearVelocityFromJoysticks(xSupplier.getAsDouble(), ySupplier.getAsDouble());
+
+          // Apply rotation deadband
+          double omega = MathUtil.applyDeadband(omegaSupplier.getAsDouble(), DEADBAND);
+
+          // Square rotation value for more precise control
+          omega = Math.copySign(omega * omega, omega);
+
+          // Convert to field relative speeds & send command
+          ChassisSpeeds speeds =
+              new ChassisSpeeds(
+                  linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
+                  linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
+                  omega * drive.getMaxAngularSpeedRadPerSec());
+          boolean isFlipped =
+              DriverStation.getAlliance().isPresent()
+                  && DriverStation.getAlliance().get() == Alliance.Red;
+          drive.runVelocity(
+              ChassisSpeeds.fromFieldRelativeSpeeds(
+                  speeds,
+                  isFlipped
+                      ? drive.getRotation().plus(new Rotation2d(Math.PI))
+                      : drive.getRotation()));
+        },
+        drive);
   }
 
   /**
@@ -357,7 +353,32 @@ public class DriveCommands {
 
   private static class WheelRadiusCharacterizationState {
     double[] positions = new double[4];
-    Rotation2d lastAngle = Rotation2d.kZero;
+    Rotation2d lastAngle = new Rotation2d();
     double gyroDelta = 0.0;
+  }
+
+  public static Command driveWhileAiming(
+      Drive drive,
+      DoubleSupplier xSupplier,
+      DoubleSupplier ySupplier,
+      Vision vision
+  ) {
+    // Use a supplier to calculate displacement on demand
+    Pose2d displacement = drive.getPose().relativeTo(Constants.FieldConstants.getAllianceGoalPose());
+    String name = "DriveWhileAiming";
+
+    return Commands.run(()->{
+      Logger.recordOutput(name + "/displacement", displacement);
+      Logger.recordOutput(name + "/displacementX", displacement.getX());
+      Logger.recordOutput(name + "/displacementY", displacement.getY());
+      Logger.recordOutput(name + "/displacementTheta", Math.atan2(displacement.getY(), displacement.getX()));
+
+    }).andThen(joystickMDrive(
+        drive,
+        xSupplier,
+        ySupplier,
+        () -> displacement.getX(),
+        () -> displacement.getY()
+    ));
   }
 }
