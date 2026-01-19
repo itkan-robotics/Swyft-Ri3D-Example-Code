@@ -363,22 +363,46 @@ public class DriveCommands {
       DoubleSupplier ySupplier,
       Vision vision
   ) {
-    // Use a supplier to calculate displacement on demand
-    Pose2d displacement = drive.getPose().relativeTo(Constants.FieldConstants.getAllianceGoalPose());
-    String name = "DriveWhileAiming";
 
     return Commands.run(()->{
+          Pose2d displacement = drive.getPose().relativeTo(Constants.FieldConstants.getAllianceGoalPose());
+    String name = "DriveWhileAiming";
       Logger.recordOutput(name + "/displacement", displacement);
       Logger.recordOutput(name + "/displacementX", displacement.getX());
       Logger.recordOutput(name + "/displacementY", displacement.getY());
-      Logger.recordOutput(name + "/displacementTheta", Math.atan2(displacement.getY(), displacement.getX()));
+      Logger.recordOutput(name + "/displacementTheta", Math.toDegrees(Math.atan2(displacement.getY(), displacement.getX())));
+      
+      // Get linear velocity
+          Translation2d linearVelocity =
+              getLinearVelocityFromJoysticks(xSupplier.getAsDouble(), ySupplier.getAsDouble());
 
-    }).andThen(joystickMDrive(
-        drive,
-        xSupplier,
-        ySupplier,
-        () -> displacement.getX(),
-        () -> displacement.getY()
-    ));
+          // Apply rotation deadband
+          boolean isFlipped =
+              DriverStation.getAlliance().isPresent()
+                  && DriverStation.getAlliance().get() == Alliance.Red;
+
+          double omega = 0.0;
+
+          if (Math.abs(displacement.getX() + displacement.getY()) > 0.1) {
+            omega =
+                fieldPIDController.calculate(
+                    getDriveHeading(drive),
+                    getRightStickAngle(()->displacement.getY(), ()->displacement.getX()) + (isFlipped ? 180 : 0));
+          }
+
+          // Convert to field relative speeds & send command
+          ChassisSpeeds speeds =
+              new ChassisSpeeds(
+                  linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
+                  linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
+                  omega);
+
+          drive.runVelocity(
+              ChassisSpeeds.fromFieldRelativeSpeeds(
+                  speeds,
+                  isFlipped
+                      ? drive.getRotation().plus(new Rotation2d(Math.PI))
+                      : drive.getRotation()));
+    }, drive);
   }
 }
