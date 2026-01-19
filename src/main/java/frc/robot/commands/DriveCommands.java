@@ -12,6 +12,7 @@ import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.controller.ProfiledPIDController;
 import edu.wpi.first.math.filter.SlewRateLimiter;
 import edu.wpi.first.math.geometry.Pose2d;
+import edu.wpi.first.math.geometry.Rectangle2d;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.math.geometry.Transform2d;
 import edu.wpi.first.math.geometry.Translation2d;
@@ -357,8 +358,7 @@ public class DriveCommands {
   public static Command driveWhileAiming(
       Drive drive,
       DoubleSupplier xSupplier,
-      DoubleSupplier ySupplier,
-      Vision vision) {
+      DoubleSupplier ySupplier) {
 
     String name = "DriveWhileAiming";
 
@@ -369,7 +369,7 @@ public class DriveCommands {
       // Get linear velocity
       Translation2d linearVelocity = getLinearVelocityFromJoysticks(xSupplier.getAsDouble(), ySupplier.getAsDouble());
 
-      //Chnage aiming position based on current velocities
+      // Chnage aiming position based on current velocities
       // Transform2d onTheMove = new Transform2d(linearVelocity.getX()*.01,
       // linearVelocity.getY()*.01, Rotation2d.kZero);
       // targetPose.transformBy(onTheMove);
@@ -395,6 +395,72 @@ public class DriveCommands {
           linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
           linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
           omega);
+
+      drive.runVelocity(
+          ChassisSpeeds.fromFieldRelativeSpeeds(
+              speeds,
+              isFlipped
+                  ? drive.getRotation().plus(new Rotation2d(Math.PI))
+                  : drive.getRotation()));
+    }, drive);
+  }
+
+  public static Command driveOverBumps(
+      Drive drive,
+      DoubleSupplier xSupplier,
+      DoubleSupplier ySupplier,
+      DoubleSupplier jwxSupplier,
+      DoubleSupplier jwySupplier) {
+
+    String name = "DriveOverBumps";
+
+    return Commands.run(() -> {
+      Rectangle2d[] bumpZones = new Rectangle2d[] {
+          new Rectangle2d(new Translation2d(3.75, 6.644), new Translation2d(5.75, 1.437)),
+          new Rectangle2d(new Translation2d(10.750, 6.644), new Translation2d(13.000, 1.437)) };
+
+      boolean withinZones = bumpZones[0].contains(drive.getPose().getTranslation())
+          || bumpZones[1].contains(drive.getPose().getTranslation());
+
+      // Get linear velocity
+      Translation2d linearVelocity = getLinearVelocityFromJoysticks(xSupplier.getAsDouble(),
+          ySupplier.getAsDouble());
+
+      // Apply rotation deadband
+      boolean isFlipped = DriverStation.getAlliance().isPresent()
+          && DriverStation.getAlliance().get() == Alliance.Red;
+
+      double omega = 0.0;
+
+      if (withinZones) {
+        omega = fieldPIDController.calculate(
+            getDriveHeading(drive),
+            getRightStickAngle(() -> jwxSupplier.getAsDouble() / Math.abs(jwxSupplier.getAsDouble()),
+                () -> jwySupplier.getAsDouble() / Math.abs(jwySupplier.getAsDouble()))
+                + (isFlipped ? 180 : 0));
+
+        Logger.recordOutput(name + "/rightStickAngle",
+            getRightStickAngle(() -> jwxSupplier.getAsDouble() / Math.abs(jwxSupplier.getAsDouble()),
+                () -> jwySupplier.getAsDouble() / Math.abs(jwySupplier.getAsDouble()))
+                + (isFlipped ? 180 : 0));
+      } else if (Math.abs(jwxSupplier.getAsDouble() + jwySupplier.getAsDouble()) > 0.1) {
+        omega = fieldPIDController.calculate(
+            getDriveHeading(drive),
+            getRightStickAngle(jwxSupplier, jwySupplier) + (isFlipped ? 180 : 0));
+
+        Logger.recordOutput(name + "/rightStickAngle",
+            getRightStickAngle(jwxSupplier, jwySupplier) + (isFlipped ? 180 : 0));
+      }
+
+      // Convert to field relative speeds & send command
+      ChassisSpeeds speeds = new ChassisSpeeds(
+          linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
+          linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
+          omega);
+
+      Logger.recordOutput(name + "/blueBumps", bumpZones[0]);
+      Logger.recordOutput(name + "/redBumps", bumpZones[1]);
+      Logger.recordOutput(name + "/withinZones", withinZones);
 
       drive.runVelocity(
           ChassisSpeeds.fromFieldRelativeSpeeds(

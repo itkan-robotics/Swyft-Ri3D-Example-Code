@@ -46,166 +46,175 @@ import frc.robot.subsystems.vision.VisionIOLimelight;
  * subsystems, commands, and button mappings) should be declared here.
  */
 public class RobotContainer {
-  // Subsystems
-  private final Drive drive;
-  private final Shooter shooter;
-  private final Intake intake;
-  private final Vision vision;
-  private final Transfer transfer;
+    // Subsystems
+    private final Drive drive;
+    private final Shooter shooter;
+    private final Intake intake;
+    private final Vision vision;
+    private final Transfer transfer;
 
-  // Controller
-  private final CommandPS5Controller controller = new CommandPS5Controller(0);
+    // Controller
+    private final CommandPS5Controller controller = new CommandPS5Controller(0);
 
-  // Dashboard inputs
-  private final LoggedDashboardChooser<Command> autoChooser;
+    // Dashboard inputs
+    private final LoggedDashboardChooser<Command> autoChooser;
 
-  /**
-   * The container for the robot. Contains subsystems, OI devices, and commands.
-   */
-  public RobotContainer() {
-    switch (Constants.currentMode) {
-      case REAL:
-        // Real robot, instantiate hardware IO implementations
-        // ModuleIOTalonFX is intended for modules with TalonFX drive, TalonFX turn, and
-        // a CANcoder
-        drive = new Drive(
-            new GyroIOPigeon2(),
-            new ModuleIOTalonFX(TunerConstants.FrontLeft),
-            new ModuleIOTalonFX(TunerConstants.FrontRight),
-            new ModuleIOTalonFX(TunerConstants.BackLeft),
-            new ModuleIOTalonFX(TunerConstants.BackRight));
+    /**
+     * The container for the robot. Contains subsystems, OI devices, and commands.
+     */
+    public RobotContainer() {
+        switch (Constants.currentMode) {
+            case REAL:
+                // Real robot, instantiate hardware IO implementations
+                // ModuleIOTalonFX is intended for modules with TalonFX drive, TalonFX turn, and
+                // a CANcoder
+                drive = new Drive(
+                        new GyroIOPigeon2(),
+                        new ModuleIOTalonFX(TunerConstants.FrontLeft),
+                        new ModuleIOTalonFX(TunerConstants.FrontRight),
+                        new ModuleIOTalonFX(TunerConstants.BackLeft),
+                        new ModuleIOTalonFX(TunerConstants.BackRight));
 
-        // The ModuleIOTalonFXS implementation provides an example implementation for
-        // TalonFXS controller connected to a CANdi with a PWM encoder. The
-        // implementations
-        // of ModuleIOTalonFX, ModuleIOTalonFXS, and ModuleIOSpark (from the Spark
-        // swerve
-        // template) can be freely intermixed to support alternative hardware
-        // arrangements.
-        // Please see the AdvantageKit template documentation for more information:
-        // https://docs.advantagekit.org/getting-started/template-projects/talonfx-swerve-template#custom-module-implementations
-        //
-        // drive =
-        // new Drive(
-        // new GyroIOPigeon2(),
-        // new ModuleIOTalonFXS(TunerConstants.FrontLeft),
-        // new ModuleIOTalonFXS(TunerConstants.FrontRight),
-        // new ModuleIOTalonFXS(TunerConstants.BackLeft),
-        // new ModuleIOTalonFXS(TunerConstants.BackRight));
-        break;
+                // The ModuleIOTalonFXS implementation provides an example implementation for
+                // TalonFXS controller connected to a CANdi with a PWM encoder. The
+                // implementations
+                // of ModuleIOTalonFX, ModuleIOTalonFXS, and ModuleIOSpark (from the Spark
+                // swerve
+                // template) can be freely intermixed to support alternative hardware
+                // arrangements.
+                // Please see the AdvantageKit template documentation for more information:
+                // https://docs.advantagekit.org/getting-started/template-projects/talonfx-swerve-template#custom-module-implementations
+                //
+                // drive =
+                // new Drive(
+                // new GyroIOPigeon2(),
+                // new ModuleIOTalonFXS(TunerConstants.FrontLeft),
+                // new ModuleIOTalonFXS(TunerConstants.FrontRight),
+                // new ModuleIOTalonFXS(TunerConstants.BackLeft),
+                // new ModuleIOTalonFXS(TunerConstants.BackRight));
+                break;
 
-      case SIM:
-        // Sim robot, instantiate physics sim IO implementations
-        drive = new Drive(
-            new GyroIO() {
-            },
-            new ModuleIOSim(TunerConstants.FrontLeft),
-            new ModuleIOSim(TunerConstants.FrontRight),
-            new ModuleIOSim(TunerConstants.BackLeft),
-            new ModuleIOSim(TunerConstants.BackRight));
-        break;
+            case SIM:
+                // Sim robot, instantiate physics sim IO implementations
+                drive = new Drive(
+                        new GyroIO() {
+                        },
+                        new ModuleIOSim(TunerConstants.FrontLeft),
+                        new ModuleIOSim(TunerConstants.FrontRight),
+                        new ModuleIOSim(TunerConstants.BackLeft),
+                        new ModuleIOSim(TunerConstants.BackRight));
+                break;
 
-      default:
-        // Replayed robot, disable IO implementations
-        drive = new Drive(
-            new GyroIO() {
-            },
-            new ModuleIO() {
-            },
-            new ModuleIO() {
-            },
-            new ModuleIO() {
-            },
-            new ModuleIO() {
-            });
+            default:
+                // Replayed robot, disable IO implementations
+                drive = new Drive(
+                        new GyroIO() {
+                        },
+                        new ModuleIO() {
+                        },
+                        new ModuleIO() {
+                        },
+                        new ModuleIO() {
+                        },
+                        new ModuleIO() {
+                        });
 
-        break;
+                break;
+        }
+
+        intake = new Intake();
+        shooter = new Shooter();
+        transfer = new Transfer();
+
+        vision = new Vision(
+                drive::addVisionMeasurement,
+                new VisionIOLimelight(Constants.VisionConstants.camera0Name, drive::getRotation),
+                new VisionIOLimelight(Constants.VisionConstants.camera1Name, drive::getRotation));
+
+        // // Set up auto routines
+        autoChooser = new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser());
+
+        // // Set up SysId routines
+        autoChooser.addOption(
+                "Drive Wheel Radius Characterization", DriveCommands.wheelRadiusCharacterization(drive));
+        autoChooser.addOption(
+                "Drive Simple FF Characterization", DriveCommands.feedforwardCharacterization(drive));
+        autoChooser.addOption(
+                "Drive SysId (Quasistatic Forward)",
+                drive.sysIdQuasistatic(SysIdRoutine.Direction.kForward));
+        autoChooser.addOption(
+                "Drive SysId (Quasistatic Reverse)",
+                drive.sysIdQuasistatic(SysIdRoutine.Direction.kReverse));
+        autoChooser.addOption(
+                "Drive SysId (Dynamic Forward)", drive.sysIdDynamic(SysIdRoutine.Direction.kForward));
+        autoChooser.addOption(
+                "Drive SysId (Dynamic Reverse)", drive.sysIdDynamic(SysIdRoutine.Direction.kReverse));
+
+        // Configure the button bindings
+        configureButtonBindings();
     }
 
-    intake = new Intake();
-    shooter = new Shooter();
-    transfer = new Transfer();
+    /**
+     * Use this method to define your button->command mappings. Buttons can be
+     * created by
+     * instantiating a {@link GenericHID} or one of its subclasses ({@link
+     * edu.wpi.first.wpilibj.Joystick} or {@link XboxController}), and then passing
+     * it to a {@link
+     * edu.wpi.first.wpilibj2.command.button.JoystickButton}.
+     */
+    private void configureButtonBindings() {
+        // Default command, normal field-relative drive
+        drive.setDefaultCommand(
+                DriveCommands.joystickMDrive(
+                        drive,
+                        () -> controller.getLeftY(),
+                        () -> controller.getLeftX(),
+                        () -> controller.getRightX(),
+                        () -> controller.getRightY()));
 
-    vision = new Vision(
-        drive::addVisionMeasurement,
-        new VisionIOLimelight(Constants.VisionConstants.camera0Name, drive::getRotation),
-        new VisionIOLimelight(Constants.VisionConstants.camera1Name, drive::getRotation));
+        intake.setDefaultCommand(new RunCommand(() -> intake.setIntakeDutyCycle(0), intake));
+        transfer.setDefaultCommand(new RunCommand(() -> transfer.setTransferDutyCycle(0), transfer));
 
-    // // Set up auto routines
-    autoChooser = new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser());
+        // Reset gyro to 0° when B button is pressed
+        controller
+                .options()
+                .onTrue(
+                        Commands.runOnce(
+                                () -> drive.setPose(
+                                        new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
+                                drive)
+                                .ignoringDisable(true));
 
-    // // Set up SysId routines
-    autoChooser.addOption(
-        "Drive Wheel Radius Characterization", DriveCommands.wheelRadiusCharacterization(drive));
-    autoChooser.addOption(
-        "Drive Simple FF Characterization", DriveCommands.feedforwardCharacterization(drive));
-    autoChooser.addOption(
-        "Drive SysId (Quasistatic Forward)",
-        drive.sysIdQuasistatic(SysIdRoutine.Direction.kForward));
-    autoChooser.addOption(
-        "Drive SysId (Quasistatic Reverse)",
-        drive.sysIdQuasistatic(SysIdRoutine.Direction.kReverse));
-    autoChooser.addOption(
-        "Drive SysId (Dynamic Forward)", drive.sysIdDynamic(SysIdRoutine.Direction.kForward));
-    autoChooser.addOption(
-        "Drive SysId (Dynamic Reverse)", drive.sysIdDynamic(SysIdRoutine.Direction.kReverse));
+        controller.povUp()
+                .onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity() + 1000)));
+        controller.povDown()
+                .onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity() - 1000)));
+        controller.povLeft()
+                .onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity() + 100)));
+        controller.povRight()
+                .onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity() - 100)));
+        controller.touchpad().onTrue(new InstantCommand(() -> shooter.setVelocity(0)));
 
-    // Configure the button bindings
-    configureButtonBindings();
-  }
+        controller.R2().whileTrue(new RunCommand(() -> intake.setIntakeDutyCycle(1.0), intake));
+        controller.L2().whileTrue(new RunCommand(() -> transfer.setTransferDutyCycle(1.0), transfer));
 
-  /**
-   * Use this method to define your button->command mappings. Buttons can be
-   * created by
-   * instantiating a {@link GenericHID} or one of its subclasses ({@link
-   * edu.wpi.first.wpilibj.Joystick} or {@link XboxController}), and then passing
-   * it to a {@link
-   * edu.wpi.first.wpilibj2.command.button.JoystickButton}.
-   */
-  private void configureButtonBindings() {
-    // Default command, normal field-relative drive
-    drive.setDefaultCommand(
-        DriveCommands.joystickMDrive(
-            drive,
-            () -> controller.getLeftY(),
-            () -> controller.getLeftX(),
-            () -> controller.getRightX(),
-            () -> controller.getRightY()));
+        controller.L3().toggleOnTrue(DriveCommands.driveWhileAiming(drive, () -> controller.getLeftY(),
+                () -> controller.getLeftX()));
 
-    intake.setDefaultCommand(new RunCommand(() -> intake.setIntakeDutyCycle(0), intake));
-    transfer.setDefaultCommand(new RunCommand(() -> transfer.setTransferDutyCycle(0), transfer));
+        controller.R3().toggleOnTrue(DriveCommands.driveOverBumps(drive, () -> controller.getLeftY(),
+                () -> controller.getLeftX(),
+                () -> controller.getRightX(),
+                () -> controller.getRightY()));
 
-    // Reset gyro to 0° when B button is pressed
-    controller
-        .options()
-        .onTrue(
-            Commands.runOnce(
-                () -> drive.setPose(
-                    new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
-                drive)
-                .ignoringDisable(true));
+        // controller.triangle().onTrue(new ClimbSequence(climb));
+    }
 
-    controller.povUp().onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity()+1000)));
-    controller.povDown().onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity()-1000)));
-    controller.povLeft().onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity()+100)));
-    controller.povRight().onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity()-100)));
-    controller.touchpad().onTrue(new InstantCommand(() -> shooter.setVelocity(0)));
-
-    controller.R2().whileTrue(new RunCommand(() -> intake.setIntakeDutyCycle(1.0), intake));
-    controller.L2().whileTrue(new RunCommand(() -> transfer.setTransferDutyCycle(1.0), transfer));
-
-    controller.L3().toggleOnTrue(DriveCommands.driveWhileAiming(drive, () -> controller.getLeftY(),
-        () -> controller.getLeftX(), vision));
-
-    // controller.triangle().onTrue(new ClimbSequence(climb));
-  }
-
-  /**
-   * Use this to pass the autonomous command to the main {@link Robot} class.
-   *
-   * @return the command to run in autonomous
-   */
-  public Command getAutonomousCommand() {
-    return autoChooser.get();
-  }
+    /**
+     * Use this to pass the autonomous command to the main {@link Robot} class.
+     *
+     * @return the command to run in autonomous
+     */
+    public Command getAutonomousCommand() {
+        return autoChooser.get();
+    }
 }
