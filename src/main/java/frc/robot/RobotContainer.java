@@ -37,9 +37,12 @@ import frc.robot.subsystems.vision.Vision;
 import frc.robot.subsystems.vision.VisionIOLimelight;
 
 /**
- * This class is where the bulk of the robot should be declared. Since Command-based is a
- * "declarative" paradigm, very little robot logic should actually be handled in the {@link Robot}
- * periodic methods (other than the scheduler calls). Instead, the structure of the robot (including
+ * This class is where the bulk of the robot should be declared. Since
+ * Command-based is a
+ * "declarative" paradigm, very little robot logic should actually be handled in
+ * the {@link Robot}
+ * periodic methods (other than the scheduler calls). Instead, the structure of
+ * the robot (including
  * subsystems, commands, and button mappings) should be declared here.
  */
 public class RobotContainer {
@@ -50,27 +53,27 @@ public class RobotContainer {
   private final Vision vision;
   private final Transfer transfer;
 
-
   // Controller
   private final CommandPS5Controller controller = new CommandPS5Controller(0);
 
   // Dashboard inputs
   private final LoggedDashboardChooser<Command> autoChooser;
 
-  /** The container for the robot. Contains subsystems, OI devices, and commands. */
+  /**
+   * The container for the robot. Contains subsystems, OI devices, and commands.
+   */
   public RobotContainer() {
     switch (Constants.currentMode) {
       case REAL:
         // Real robot, instantiate hardware IO implementations
         // ModuleIOTalonFX is intended for modules with TalonFX drive, TalonFX turn, and
         // a CANcoder
-        drive =
-            new Drive(
-                new GyroIOPigeon2(),
-                new ModuleIOTalonFX(TunerConstants.FrontLeft),
-                new ModuleIOTalonFX(TunerConstants.FrontRight),
-                new ModuleIOTalonFX(TunerConstants.BackLeft),
-                new ModuleIOTalonFX(TunerConstants.BackRight));
+        drive = new Drive(
+            new GyroIOPigeon2(),
+            new ModuleIOTalonFX(TunerConstants.FrontLeft),
+            new ModuleIOTalonFX(TunerConstants.FrontRight),
+            new ModuleIOTalonFX(TunerConstants.BackLeft),
+            new ModuleIOTalonFX(TunerConstants.BackRight));
 
         // The ModuleIOTalonFXS implementation provides an example implementation for
         // TalonFXS controller connected to a CANdi with a PWM encoder. The
@@ -93,37 +96,40 @@ public class RobotContainer {
 
       case SIM:
         // Sim robot, instantiate physics sim IO implementations
-        drive =
-            new Drive(
-                new GyroIO() {},
-                new ModuleIOSim(TunerConstants.FrontLeft),
-                new ModuleIOSim(TunerConstants.FrontRight),
-                new ModuleIOSim(TunerConstants.BackLeft),
-                new ModuleIOSim(TunerConstants.BackRight));
+        drive = new Drive(
+            new GyroIO() {
+            },
+            new ModuleIOSim(TunerConstants.FrontLeft),
+            new ModuleIOSim(TunerConstants.FrontRight),
+            new ModuleIOSim(TunerConstants.BackLeft),
+            new ModuleIOSim(TunerConstants.BackRight));
         break;
 
       default:
         // Replayed robot, disable IO implementations
-        drive =
-            new Drive(
-                new GyroIO() {},
-                new ModuleIO() {},
-                new ModuleIO() {},
-                new ModuleIO() {},
-                new ModuleIO() {});
+        drive = new Drive(
+            new GyroIO() {
+            },
+            new ModuleIO() {
+            },
+            new ModuleIO() {
+            },
+            new ModuleIO() {
+            },
+            new ModuleIO() {
+            });
 
         break;
-    } 
+    }
 
     intake = new Intake();
     shooter = new Shooter();
     transfer = new Transfer();
 
-    vision =
-            new Vision(
-                drive::addVisionMeasurement,
-                new VisionIOLimelight(Constants.VisionConstants.camera0Name, drive::getRotation),
-                new VisionIOLimelight(Constants.VisionConstants.camera1Name, drive::getRotation));
+    vision = new Vision(
+        drive::addVisionMeasurement,
+        new VisionIOLimelight(Constants.VisionConstants.camera0Name, drive::getRotation),
+        new VisionIOLimelight(Constants.VisionConstants.camera1Name, drive::getRotation));
 
     // // Set up auto routines
     autoChooser = new LoggedDashboardChooser<>("Auto Choices", AutoBuilder.buildAutoChooser());
@@ -149,9 +155,11 @@ public class RobotContainer {
   }
 
   /**
-   * Use this method to define your button->command mappings. Buttons can be created by
+   * Use this method to define your button->command mappings. Buttons can be
+   * created by
    * instantiating a {@link GenericHID} or one of its subclasses ({@link
-   * edu.wpi.first.wpilibj.Joystick} or {@link XboxController}), and then passing it to a {@link
+   * edu.wpi.first.wpilibj.Joystick} or {@link XboxController}), and then passing
+   * it to a {@link
    * edu.wpi.first.wpilibj2.command.button.JoystickButton}.
    */
   private void configureButtonBindings() {
@@ -164,32 +172,33 @@ public class RobotContainer {
             () -> controller.getRightX(),
             () -> controller.getRightY()));
 
-    intake.setDefaultCommand(new RunCommand(()->intake.setIntakeDutyCycle(0), intake));
-    transfer.setDefaultCommand(new RunCommand(()->transfer.setTransferDutyCycle(0), transfer));
+    intake.setDefaultCommand(new RunCommand(() -> intake.setIntakeDutyCycle(0), intake));
+    transfer.setDefaultCommand(new RunCommand(() -> transfer.setTransferDutyCycle(0), transfer));
 
     // Reset gyro to 0° when B button is pressed
     controller
         .options()
         .onTrue(
             Commands.runOnce(
-                    () ->
-                        drive.setPose(
-                            new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
-                    drive)
+                () -> drive.setPose(
+                    new Pose2d(drive.getPose().getTranslation(), Rotation2d.kZero)),
+                drive)
                 .ignoringDisable(true));
 
-    controller.povUp().onTrue(new InstantCommand(()->shooter.setVelocity(2000)));
-    controller.povDown().onTrue(new InstantCommand(()->shooter.setVelocity(1000)));
-    controller.touchpad().onTrue(new InstantCommand(()->shooter.setVelocity(0)));
-    controller.R2().whileTrue(new RunCommand(()->intake.setIntakeDutyCycle(1.0), intake));
-    controller.L2().whileTrue(new RunCommand(()->transfer.setTransferDutyCycle(1.0), transfer));
+    controller.povUp().onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity()+1000)));
+    controller.povDown().onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity()-1000)));
+    controller.povLeft().onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity()+100)));
+    controller.povRight().onTrue(new InstantCommand(() -> shooter.setVelocity(shooter.getLeftShooterVelocity()-100)));
+    controller.touchpad().onTrue(new InstantCommand(() -> shooter.setVelocity(0)));
 
-    controller.L1().whileTrue(new RunCommand(()->shooter.setVoltage(1.0), transfer));
+    controller.R2().whileTrue(new RunCommand(() -> intake.setIntakeDutyCycle(1.0), intake));
+    controller.L2().whileTrue(new RunCommand(() -> transfer.setTransferDutyCycle(1.0), transfer));
 
-    controller.L3().toggleOnTrue(DriveCommands.driveWhileAiming(drive, ()-> 0, ()->0, vision));
+    controller.L3().toggleOnTrue(DriveCommands.driveWhileAiming(drive, () -> controller.getLeftY(),
+        () -> controller.getLeftX(), vision));
 
     // controller.triangle().onTrue(new ClimbSequence(climb));
-}
+  }
 
   /**
    * Use this to pass the autonomous command to the main {@link Robot} class.
